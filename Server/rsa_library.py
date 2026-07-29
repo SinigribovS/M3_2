@@ -87,21 +87,43 @@ def generate_keypair(p, q):
     return ((e, modulus), (d, modulus))
 ############################### EXERCISE 1 ###############################
 def encrypt(public_key, hex_number):
-    pass
-    ''' complete with necesarry code '''
+    e, modulus = public_key
+    
+    if isinstance(hex_number, str):
+        message = int(hex_number, 16)
+    else:
+        message = int(hex_number)
+        
+    # criptarea RSA dupa c = (m ^ e) mod modulus
+    encrypted_msg = pow(message, e, modulus)
+    return encrypted_msg
 
 ############################### EXERCISE 2 ###############################
 def decrypt(private_key, encrypted_msg):
-    pass
-    ''' complete with necesarry code '''
+    d, modulus = private_key
+    
+    decrypted_msg = pow(encrypted_msg, d, modulus)
+    
+    return decrypted_msg
 
 ############################### EXERCISE 3 ###############################
 def low_check(hex_nr):
-    pass
-    ''' complete with necesarry code '''
+    if isinstance(hex_nr, str):
+        hex_nr = int(hex_nr, 16)
+        
+    low_byte = hex_nr & 0xFF
+
+    return low_byte == 0x01
 
 ############################### EXERCISE 4 ###############################
 def number_check(hex_nr):
-    pass
-    ''' complete with necesarry code '''
+    if isinstance(hex_nr, str):
+        hex_nr = int(hex_nr, 16)
+        
+    low_byte = hex_nr & 0xFF
+    high_byte = (hex_nr >> 8) & 0xFF
+    
+    expected_high = (~low_byte) & 0xFF
+    
+    return high_byte == expected_high
 

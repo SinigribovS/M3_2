@@ -16,6 +16,7 @@ stop_thread = False
 airbag_on = 0xfe01
 corrupted_low = 0x5732
 corrupted_high = 0x5701
+unlockCar = 0xfd02
 
 
 
@@ -102,39 +103,83 @@ class Ui_MainWindow(object):
 
 ############################### EXERCISE 5 ###############################
     def start_client(self):
-      self.corrupted_low_label.clear()
-      self.airbag_on_label.clear()
-      self.corrupted_high_label.clear()
-      self.airbag.setEnabled(False)
-      self.corrupted_high.setEnabled(False)
-      self.corrupted_low.setEnabled(False)
-      ''' complete with necesarry code '''
+        global client, public_key, private_key
+        self.corrupted_low_label.clear()
+        self.airbag_on_label.clear()
+        self.corrupted_high_label.clear()
+        self.airbag.setEnabled(False)
+        self.corrupted_high.setEnabled(False)
+        self.corrupted_low.setEnabled(False)
+      
+        client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        client.connect((HOST, PORT))
+      
+        self.connected_label.setText("Connected successfully")
+      
+      
+        data = client.recv(1024)
+        public_key, private_key = cPickle.loads(data)
+      
+      
+        self.recv_messages()
 
           
 ############################### EXERCISE 8 ###############################
     def recv_messages(self):
         self.stop_event = threading.Event()
-        self.c_thread=threading.Thread(target=self.recv_handler, args=(self.stop_event,))
+        self.c_thread = threading.Thread(target=self.recv_handler, args=(self.stop_event,))
         self.c_thread.start()
 
-    def recv_handler(self,stop_event):
-        global stop_thread
-        while not stop_event.isSet() and stop_thread == False:
-            ''' complete with necesarry code '''
+    def recv_handler(self, stop_event):
+        global stop_thread, client, private_key, unlockCar
+        while not stop_event.is_set() and stop_thread == False:
+            try:
+                data = client.recv(1024)
+                if not data:
+                    break
+                
+                msg = cPickle.loads(data)
+                
+                if isinstance(msg, (int, float)):
+                    decrypted_msg = rsa_library.decrypt(private_key, msg)
+                    
+                    if decrypted_msg == unlockCar:
+                        self.airbag.setEnabled(True)
+                        self.corrupted_low.setEnabled(True)
+                        self.corrupted_high.setEnabled(True)
+                
+                elif isinstance(msg, str):
+                    self.corrupted_low_label.clear()
+                    self.airbag_on_label.clear()
+                    self.corrupted_high_label.clear()
+                    
+                    if msg == "Corrupted Low":
+                        self.corrupted_low_label.setText("Corrupted Low")
+                    elif msg == "Corrupted High":
+                        self.corrupted_high_label.setText("Corrupted High")
+                    elif msg == "OK":
+                        self.airbag_on_label.setText("Airbag ON")
+                        
+            except Exception as e:
+                print("Eroare recv_handler Client:", e)
+                break
 
 ############################### EXERCISE 9 ###############################              
     def send_on_data(self):
-        pass
-        ''' complete with necesarry code '''
+        global client, public_key, airbag_on
+        encrypted_data = rsa_library.encrypt(public_key, airbag_on)
+        client.send(cPickle.dumps(encrypted_data))
 ############################### EXERCISE 10 ###############################     
     def send_corrupted_low(self):
-        pass
-        ''' complete with necesarry code '''
+        global client, public_key, corrupted_low
+        encrypted_data = rsa_library.encrypt(public_key, corrupted_low)
+        client.send(cPickle.dumps(encrypted_data))
 
 ############################### EXERCISE 11 ###############################      
     def send_corrupted_high(self):
-        pass
-        ''' complete with necesarry code '''
+        global client, public_key, corrupted_high
+        encrypted_data = rsa_library.encrypt(public_key, corrupted_high)
+        client.send(cPickle.dumps(encrypted_data))
       
         
 def kill_proc_tree(pid, including_parent=True):    

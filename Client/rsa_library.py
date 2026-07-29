@@ -127,29 +127,3 @@ def number_check(hex_nr):
     
     return high_byte == expected_high
 
-
-### testare ###
-if __name__ == "__main__":
-    pub_key, priv_key = generate_keypair(277, 239)
-    
-    valoare_originala = 0xfe01
-    
-    criptat = encrypt(pub_key, valoare_originala)
-
-    decriptat = decrypt(priv_key, criptat)
-    
-    print(f"Valoare originală: {hex(valoare_originala)}")
-    print(f"Valoare criptată:  {criptat}")
-    print(f"Valoare decriptată: {hex(decriptat)}")
-    
-    if valoare_originala == decriptat:
-        print("Succes!")
-    else:
-        print("ERROR!")
-
-    print(low_check(0xfe01))  # returnează True (partea LOW este 0x01)
-    print(low_check(0x5732))  # returnează False (partea LOW este 0x32)
-
-    print(number_check(0xfe01))  # True  (HIGH 0xFE este ~0x01)
-    print(number_check(0x5701))  # False (HIGH 0x57 nu este ~0x01)
-    print(number_check(0x5732))  # False (HIGH 0x57 nu este ~0x32)

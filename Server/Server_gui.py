@@ -23,6 +23,10 @@ class Ui_MainWindow(object):
         global public_key
         global private_key
         global server_created_flag
+        
+        # Calea absolută către directorul în care se află Server_gui.py
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+
         MainWindow.setObjectName("MainWindow")
         MainWindow.setFixedSize(600,500)
         MainWindow.setWindowTitle('Server')
@@ -34,9 +38,9 @@ class Ui_MainWindow(object):
         
         # Start server button
         self.server_start = QtWidgets.QPushButton(MainWindow)
-        self.server_start .setText("Start server")
-        self.server_start .setStyleSheet("font: bold; font-size: 15px;")
-        self.server_start .setGeometry(QtCore.QRect(200, 170, 200, 41))
+        self.server_start.setText("Start server")
+        self.server_start.setStyleSheet("font: bold; font-size: 15px;")
+        self.server_start.setGeometry(QtCore.QRect(200, 170, 200, 41))
         self.server_start.clicked.connect(self.start_server)
 
         # Start server label
@@ -47,7 +51,8 @@ class Ui_MainWindow(object):
         # Key button
         self.key = QtWidgets.QPushButton(self.centralwidget)
         self.key.setGeometry(QtCore.QRect(225,270,150,150))
-        keyImage = QtGui.QIcon('./key.png')
+        key_path = os.path.join(base_dir, 'key.png')
+        keyImage = QtGui.QIcon(key_path)
         self.key.setIcon(keyImage)
         self.key.setIconSize(QtCore.QSize(80,80))
         self.key.clicked.connect(self.send_key_data)
@@ -62,16 +67,19 @@ class Ui_MainWindow(object):
         # Dashboard image
         self.dashboard_label = QtWidgets.QLabel(self.centralwidget)
         self.dashboard_label.setGeometry(QtCore.QRect(120, 280,360,180))
-        dashboard = QtGui.QImage(QtGui.QImageReader('./dashboard.png').read())
+        dashboard_path = os.path.join(base_dir, 'dashboard.png')
+        dashboard = QtGui.QImage(QtGui.QImageReader(dashboard_path).read())
         self.dashboard_label.setPixmap(QtGui.QPixmap(dashboard))
         self.dashboard_label.setVisible(False)
 
-        # Airgab image label
+        # Airbag image label
         self.airbag_label = QtWidgets.QLabel(self.centralwidget)
         self.airbag_label.setGeometry(QtCore.QRect(290,365,30,30))
-        airbag_image = QtGui.QPixmap("./airbag.png")
-        airbag_image = airbag_image.scaled(30,30, QtCore.Qt.KeepAspectRatio)
-        self.airbag_label.setPixmap(QtGui.QPixmap(airbag_image))
+        airbag_path = os.path.join(base_dir, 'airbag.png')
+        airbag_image = QtGui.QPixmap(airbag_path)
+        if not airbag_image.isNull():
+            airbag_image = airbag_image.scaled(30, 30, QtCore.Qt.KeepAspectRatio)
+            self.airbag_label.setPixmap(airbag_image)
         self.airbag_label.setVisible(False)
 
         # Ecu defect label
@@ -83,7 +91,8 @@ class Ui_MainWindow(object):
         # Continental image
         self.conti_label = QtWidgets.QLabel(self.centralwidget)
         self.conti_label.setGeometry(QtCore.QRect(110, 30, 400, 100))
-        continental = QtGui.QImage(QtGui.QImageReader('./rsz_conti.png').read())
+        conti_path = os.path.join(base_dir, 'rsz_conti.png')
+        continental = QtGui.QImage(QtGui.QImageReader(conti_path).read())
         self.conti_label.setPixmap(QtGui.QPixmap(continental))
         
         self.statusbar = QtWidgets.QStatusBar(MainWindow)
@@ -94,44 +103,85 @@ class Ui_MainWindow(object):
     
 ############################### EXERCISE 5 ###############################
     def start_server(self):
-      self.key.setEnabled(True)
-      self.airbag_label.setVisible(False)
-      self.ecu_defect_label.clear()
-      self.dashboard_label.setVisible(False)
-      self.key.setVisible(True)
-      self.unlock.setVisible(True)
-      self.images()
-      "Complete with the necesarry code"    
+        global server, public_key, private_key, server_created_flag, conn
+        self.key.setEnabled(True)
+        self.airbag_label.setVisible(False)
+        self.ecu_defect_label.clear()
+        self.dashboard_label.setVisible(False)
+        self.key.setVisible(True)
+        self.unlock.setVisible(True)
+        self.images()
+      
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((HOST, PORT))
+        server.listen(1)
+      
+        self.server_label.setText("Waiting for client...")
+        QtWidgets.QApplication.processEvents()
+      
+        public_key, private_key = rsa_library.generate_keypair(277, 239)
+      
+        conn, _ = server.accept()
+        server_created_flag = True
+      
+        self.server_label.setText("Client connected")
+      
+        keys_data = cPickle.dumps((public_key, private_key))
+        conn.send(keys_data)
+      
+        self.recv_messages() 
 
 ############################### EXERCISE 6 ###############################   
     def send_key_data(self):
-       pass
-       ''' complete with necesarry code '''
-
+        global conn, public_key, unlockCar
        
-       #Uncomment the following 3 lines after this exercise is completed
-       '''
-       self.dashboard_label.setVisible(True)
-       self.unlock.setVisible(False)
-       self.key.setVisible(False)
-       '''
+        encrypted_unlock = rsa_library.encrypt(public_key, unlockCar)
+        conn.send(cPickle.dumps(encrypted_unlock))
+
+        self.dashboard_label.setVisible(True)
+        self.unlock.setVisible(False)
+        self.key.setVisible(False)
 
 ############################### EXERCISE 7 ###############################   
     def recv_messages(self):
         self.stop_event = threading.Event()
-        self.c_thread=threading.Thread(target=self.recv_messages_handler, args=(self.stop_event,))
+        self.c_thread = threading.Thread(target=self.recv_messages_handler, args=(self.stop_event,))
         self.c_thread.start()
 
-    def recv_messages_handler(self,stop_event):
-        global server_created_flag
-        global stop_thread
+    def recv_messages_handler(self, stop_event):
+        global server_created_flag, stop_thread, conn, private_key, flag, flag_low
         while server_created_flag and not stop_event.isSet() and stop_thread == False:
-            ''' complete with necesarry code '''
-
+            try:
+                data = conn.recv(1024)
+                if not data:
+                    break
+                
+                encrypted_msg = cPickle.loads(data)
+                
+                decrypted_msg = rsa_library.decrypt(private_key, encrypted_msg)
+                
+                is_low_ok = rsa_library.low_check(decrypted_msg)
+                is_num_ok = rsa_library.number_check(decrypted_msg)
+                
+                flag_low = is_low_ok
+                flag = is_num_ok
+                
+                if not is_low_ok:
+                    response = "Corrupted Low"
+                elif not is_num_ok:
+                    response = "Corrupted High"
+                else:
+                    response = "OK"
+                    
+                conn.send(cPickle.dumps(response))
+                
+            except Exception:
+                break
 
 ##############################################################     
     def images(self):
-        self.c_thread1=threading.Thread(name='images',target=self.images_handler)
+        self.c_thread1 = threading.Thread(name='images', target=self.images_handler)
         self.c_thread1.start()
 
     def images_handler(self):
@@ -153,14 +203,13 @@ class Ui_MainWindow(object):
                 self.ecu_defect_label.setText('  ECU\nDefect')
             
     
-        
 class MyWindow(QtWidgets.QMainWindow):
-    def closeEvent(self,event):
+    def closeEvent(self, event):
         global stop_thread
         result = QtWidgets.QMessageBox.question(self,
                       "Confirm Exit",
                       "Are you sure you want to exit ?",
-                      QtWidgets.QMessageBox.Yes| QtWidgets.QMessageBox.No)        
+                      QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No)        
 
         if result == QtWidgets.QMessageBox.Yes:
             stop_thread = True
@@ -176,12 +225,17 @@ class MyWindow(QtWidgets.QMainWindow):
         self.move(frameGm.topLeft())
 
 def kill_proc_tree(pid, including_parent=True):    
-    parent = psutil.Process(pid)
-    if including_parent:
-        parent.kill()
+    try:
+        import psutil
+        parent = psutil.Process(pid)
+        if including_parent:
+            parent.kill()
+    except Exception:
+        pass
 
 def main():
     global server_created_flag
+    server_created_flag = False
     import sys
     global app
     app = QtWidgets.QApplication(sys.argv)
@@ -194,8 +248,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-me = os.getpid()
-kill_proc_tree(me)
-    
-
